@@ -1,4 +1,4 @@
-% sonnenstand und taglaenge fuer innsbruck berechnen und pruefen
+%% Sonnenstand und taglaenge fuer innsbruck berechnen und pruefen
 
 %% 1. Standort und Parameter festlegen
 % geografische breite von innsbruck und untersuchte tage festlegen
