@@ -2,14 +2,9 @@ function [alpha, azimut] = sonnenstand(tag, uhrzeit, breite)
 % hoehenwinkel und azimut der sonne aus tag, uhrzeit und geografischer breite berechnen
 % eingabe: tag (tag des jahres, 1..365)
 %          uhrzeit (wahre ortszeit in h, 0..24)
-%          breite (geografische breite in grad, optional, standard: 47.2692 fuer innsbruck)
+%          breite (geografische breite in grad)
 % ausgabe: alpha (hoehenwinkel in grad)
 %          azimut (winkel zur nordrichtung ueber osten in grad, 0=N, 90=O, 180=S, 270=W)
-
-% standardwert fuer die geografische breite von innsbruck setzen wenn nicht angegeben
-if nargin < 3
-    breite = 47.2692;
-end
 
 % deklination der sonne fuer den tag des jahres berechnen (in grad)
 delta = 23.45 .* sin(2 * pi / 365 .* (tag + 284));

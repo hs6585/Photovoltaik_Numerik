@@ -3,13 +3,8 @@ function s = sonnenvektor(tag, uhrzeit, breite)
 % koordinatensystem: x = ost, y = nord, z = oben (3xN-matrix)
 % eingabe: tag (tag des jahres, 1..365)
 %          uhrzeit (wahre ortszeit in h, 0..24)
-%          breite (geografische breite in grad, optional, standard: 47.2692 fuer innsbruck)
+%          breite (geografische breite in grad)
 % ausgabe: s (3xN einheitsvektor zur sonne)
-
-% standardwert fuer die geografische breite von innsbruck setzen wenn nicht angegeben
-if nargin < 3
-    breite = 47.2692;
-end
 
 % hoehenwinkel und azimut fuer den angegebenen zeitpunkt berechnen
 [alpha, azimut] = sonnenstand(tag, uhrzeit, breite);
