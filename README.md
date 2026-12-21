@@ -1,2 +1,4 @@
 # Photovoltaik_Numerik
-Repository from pb5050, mi5316, af5979 and hs6585.
+
+Repository von Stefan (AP1), Ilian (AP2), Felix (AP3) und Pit (AP4) – Projekt 10: Photovoltaik (Ausrichtung, Nachführung und Verschattung) für Innsbruck.
+
