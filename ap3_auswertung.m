@@ -159,3 +159,92 @@ for i = 1:length(faktoren)
     fprintf('Faktor %2.0f%%: %7.1f kWh/(m^2*a) (%+.1f%% ggue. klar+Berge)\n', ...
         faktoren(i) * 100, E_f, (E_f - E_opt_berg) / E_opt_berg * 100);
 end
+
+%% 5. Aendert sich die optimale Ausrichtung? Lohnt sich Nachfuehrung noch?
+opt_bw = struct('breite', breite_ibk, 'dt', dt_std, ...
+    'horizont', @horizontlinie, 'wetterfaktor', w_erwartet);
+
+E_horiz_bw = jahresertrag(0,  180, opt_bw);
+E_vert_bw  = jahresertrag(90, 180, opt_bw);
+
+[x_bw, f_bw] = fminsearch(@(x) -jahresertrag(x(1), x(2), opt_bw), ...
+    [neig_opt_berg, az_opt_berg], opt_fmin);
+neig_opt_bw = x_bw(1);
+az_opt_bw   = mod(x_bw(2), 360);
+E_opt_bw    = -f_bw;
+
+fprintf('\n=== AP3: Vergleich der optimalen festen Ausrichtung ===\n');
+fprintf('%-26s | Neigung | Azimut | Ertrag (kWh/m^2a)\n', 'Szenario');
+fprintf('%-26s | %6.2f° | %5.2f° | %17.1f\n', 'Ohne Bergschatten (klar)', neig_opt_frei, az_opt_frei, E_opt_frei);
+fprintf('%-26s | %6.2f° | %5.2f° | %17.1f\n', 'Mit Bergschatten (klar)',  neig_opt_berg, az_opt_berg, E_opt_berg);
+fprintf('%-26s | %6.2f° | %5.2f° | %17.1f\n', 'Berge + Bewoelkung (Erw.)', neig_opt_bw, az_opt_bw, E_opt_bw);
+
+% Nachfuehrung (analog zu AP2) fuer alle drei Szenarien berechnen
+t = (0:dt_std:24).';
+[TAG, T] = meshgrid(tage, t);
+[alpha_s, az_s] = sonnenstand(TAG(:).', T(:).', breite_ibk);
+s = sonnenvektor(TAG(:).', T(:).', breite_ibk);
+sichtbar = alpha_s > horizontlinie(az_s);
+
+% 1-achsig N-S
+n_1a = [s(1, :); zeros(1, size(s, 2)); max(0, s(3, :))];
+null_idx = sum(n_1a.^2, 1) == 0;
+n_1a(:, null_idx) = repmat([0; 0; 1], 1, sum(null_idx));
+P_1a = leistung(n_1a, s);
+E_tag_1a_frei = trapz(t, reshape(P_1a, length(t), 365), 1);
+E_tag_1a_berg = trapz(t, reshape(P_1a .* sichtbar, length(t), 365), 1);
+E_1a_ns_frei  = sum(E_tag_1a_frei);
+E_1a_ns_berg  = sum(E_tag_1a_berg);
+E_1a_ns_bw    = sum(E_tag_1a_berg .* w_erwartet);
+
+% 1-achsig Azimut (feste Neigung je Szenario optimieren)
+f_az_frei = @(neig) -sum(trapz(t, reshape(leistung(flaechennormale(repmat(neig, 1, size(s, 2)), az_s), s), length(t), 365), 1));
+[neig_az_frei, f_az1] = fminsearch(f_az_frei, 60, opt_fmin);
+E_1a_az_frei = -f_az1;
+
+f_az_berg = @(neig) -sum(trapz(t, reshape(leistung(flaechennormale(repmat(neig, 1, size(s, 2)), az_s), s) .* sichtbar, length(t), 365), 1));
+[neig_az_berg, f_az2] = fminsearch(f_az_berg, neig_az_frei, opt_fmin);
+E_1a_az_berg = -f_az2;
+
+f_az_bw = @(neig) -sum(trapz(t, reshape(leistung(flaechennormale(repmat(neig, 1, size(s, 2)), az_s), s) .* sichtbar, length(t), 365), 1) .* w_erwartet);
+[neig_az_bw, f_az3] = fminsearch(f_az_bw, neig_az_berg, opt_fmin);
+E_1a_az_bw = -f_az3;
+
+% 2-achsig
+P_2a = leistung(s, s);
+E_tag_2a_frei = trapz(t, reshape(P_2a, length(t), 365), 1);
+E_tag_2a_berg = trapz(t, reshape(P_2a .* sichtbar, length(t), 365), 1);
+E_2a_frei     = sum(E_tag_2a_frei);
+E_2a_berg     = sum(E_tag_2a_berg);
+E_2a_bw       = sum(E_tag_2a_berg .* w_erwartet);
+
+werte_vgl = [ ...
+    E_horiz_frei, E_horiz_berg, E_horiz_bw; ...
+    E_vert_frei,  E_vert_berg,  E_vert_bw;  ...
+    E_opt_frei,   E_opt_berg,   E_opt_bw;   ...
+    E_1a_ns_frei, E_1a_ns_berg, E_1a_ns_bw; ...
+    E_1a_az_frei, E_1a_az_berg, E_1a_az_bw; ...
+    E_2a_frei,    E_2a_berg,    E_2a_bw     ...
+];
+namen_vgl = {'Horizontal', 'Vertikal Sued', 'Optimal fest', '1-achsig (N-S)', '1-achsig (Azimut)', '2-achsig'};
+
+fprintf('\n=== AP3: Nachfuehrung vs. Optimal fest in allen drei Szenarien ===\n');
+fprintf('%-18s | Frei (Faktor)      | Berge (Faktor)     | Berge+Wolken (Faktor)\n', 'Variante');
+for i = 1:length(namen_vgl)
+    fprintf('%-18s | %6.1f (%5.3fx)    | %6.1f (%5.3fx)    | %6.1f (%5.3fx)\n', ...
+        namen_vgl{i}, ...
+        werte_vgl(i, 1), werte_vgl(i, 1) / E_opt_frei, ...
+        werte_vgl(i, 2), werte_vgl(i, 2) / E_opt_berg, ...
+        werte_vgl(i, 3), werte_vgl(i, 3) / E_opt_bw);
+end
+fprintf('(Optimale Neigung 1-achsig Azimut: %.1f° frei | %.1f° Berge | %.1f° Berge+Wolken)\n', ...
+    neig_az_frei, neig_az_berg, neig_az_bw);
+
+figure('Name', 'AP3: Nachfuehrung mit Bergschatten und Bewoelkung');
+bar(werte_vgl);
+grid on
+set(gca, 'XTickLabel', {'Horizontal', 'Vertikal Süd', 'Optimal fest', '1-achsig N-S', '1-achsig Azimut', '2-achsig'});
+ylabel('Jahresertrag in kWh/(m^2\cdot a)');
+title('Jahresertrag in Innsbruck: Einfluss von Bergschatten und Bewölkung');
+legend('Ohne Bergschatten (klar)', 'Mit Bergschatten (klar)', 'Mit Bergschatten + Bewölkung', ...
+    'Location', 'northwest');
